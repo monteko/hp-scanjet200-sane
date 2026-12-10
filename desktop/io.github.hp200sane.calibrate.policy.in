@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="io.github.hp200sane.calibrate">
+    <description>Calibrate the HP Scanjet 200</description>
+    <description xml:lang="de">HP Scanjet 200 kalibrieren</description>
+    <description xml:lang="cs">Kalibrovat HP Scanjet 200</description>
+    <message>Authentication is required to save the scanner calibration</message>
+    <message xml:lang="de">Zum Speichern der Scanner-Kalibrierung ist eine Authentifizierung nötig</message>
+    <message xml:lang="cs">K uložení kalibrace skeneru je nutné ověření</message>
+    <icon_name>scanner</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@BINDIR@/hp200-calibrate</annotate>
+  </action>
+</policyconfig>

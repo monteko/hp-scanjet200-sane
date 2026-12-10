@@ -1,0 +1,32 @@
+# PKGBUILD for Arch Linux and Manjaro.
+#   cd packaging/arch && makepkg -si     (builds from the parent working tree)
+pkgname=hp200-sane
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='SANE backend for the HP Scanjet 200 flatbed scanner'
+arch=('x86_64' 'aarch64')
+url='https://github.com/monteko/hp-scanjet200-sane'
+license=('MIT')
+depends=('sane' 'libusb' 'python' 'python-pyusb' 'python-numpy' 'python-pillow')
+optdepends=('polkit: graphical password prompt for the calibration'
+            'kdialog: calibration dialogs on KDE'
+            'zenity: calibration dialogs on other desktops'
+            'skanlite: scanning program'
+            'xsane: scanning program')
+makedepends=('gcc' 'make' 'pkgconf')
+backup=('etc/sane.d/dll.d/hp200')
+install=hp200-sane.install
+# The sources are the repository this file is in.
+_srcdir=$(cd "$startdir/../.." && pwd)
+
+build() {
+  make -C "$_srcdir" clean
+  make -C "$_srcdir" PREFIX=/usr
+}
+
+package() {
+  make -C "$_srcdir" install PREFIX=/usr DESTDIR="$pkgdir" UDEVDIR=/usr/lib/udev/rules.d
+  install -Dm644 "$_srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$_srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  make -C "$_srcdir" clean
+}

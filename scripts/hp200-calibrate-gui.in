@@ -1,0 +1,160 @@
+#!/bin/bash
+# hp200-calibrate-gui: graphical calibration for the menu entry.
+#
+#   hp200-calibrate-gui [300|600|1200|all]
+#
+# Dialogs with kdialog (KDE) or zenity (GNOME and others), administrator
+# rights through pkexec. Without both dialog tools hp200-calibrate runs in a
+# terminal window. Installed by "make install" (fills in @...@).
+set -uo pipefail
+
+DATADIR='@DATADIR@'
+BINDIR='@BINDIR@'
+CALIBRATE="$BINDIR/hp200-calibrate"
+. "$DATADIR/lang.sh"
+TITLE=$(msg title)
+
+# --- Dialog tool ------------------------------------------------------------
+tool=
+if [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && command -v kdialog >/dev/null; then
+ tool=kdialog
+elif command -v zenity >/dev/null; then
+ tool=zenity
+elif command -v kdialog >/dev/null; then
+ tool=kdialog
+fi
+
+# --- Dialogs ----------------------------------------------------------------
+# choose_dpi: print the selected choice (all, 300, 600, 1200).
+# A drop-down list: its dialog cannot be shrunk below its contents.
+choose_dpi() {
+ local ids=(all 300 600 1200) labels=() selected i
+ for i in "${ids[@]}"; do labels+=("$(msg "choice_$i")"); done
+ if [[ $tool == kdialog ]]; then
+  selected=$(kdialog --title "$TITLE" --combobox "$(msg choose)" "${labels[@]}" \
+   --default "${labels[0]}") || return 1
+ else
+  selected=$(IFS='|'; zenity --forms --title "$TITLE" --text "$(msg choose)" \
+   --add-combo "$(msg resolution)" --combo-values "${labels[*]}") || return 1
+ fi
+ for i in "${!labels[@]}"; do
+  [[ ${labels[i]} == "$selected" ]] && { echo "${ids[i]}"; return 0; }
+ done
+ return 1
+}
+
+# confirm TEXT: ask to start; fails on cancel.
+confirm() {
+ if [[ $tool == kdialog ]]; then
+  kdialog --title "$TITLE" --yesno "$1" --yes-label "$(msg start)" --no-label "$(msg cancel)"
+ else
+  zenity --question --title "$TITLE" --text "$1" --width 520 \
+   --ok-label "$(msg start)" --cancel-label "$(msg cancel)"
+ fi
+}
+
+info() {
+ if [[ $tool == kdialog ]]; then
+  kdialog --title "$TITLE" --msgbox "$1"
+ else
+  zenity --info --title "$TITLE" --text "$1" --width 460
+ fi
+}
+
+error() {
+ if [[ $tool == kdialog ]]; then
+  kdialog --title "$TITLE" --error "$1"
+ else
+  zenity --error --title "$TITLE" --text "$1" --width 460
+ fi
+}
+
+# --- Fallback without dialog tool: terminal window --------------------------
+run_in_terminal() {
+ local cmd="sudo '$CALIBRATE' $*; echo; read -r -p '$(msg close_window)' _"
+ local term
+ for term in konsole gnome-terminal xfce4-terminal mate-terminal lxterminal x-terminal-emulator xterm; do
+  command -v "$term" >/dev/null || continue
+  if [[ $term == gnome-terminal ]]; then
+   exec "$term" -- bash -c "$cmd"
+  else
+   exec "$term" -e bash -c "$cmd"
+  fi
+ done
+ echo "$TITLE: kdialog, zenity or a terminal is needed" >&2
+ exit 1
+}
+
+# --- Progress ---------------------------------------------------------------
+# follow: call "progress PERCENT [DPI]" for each PROGRESS line of the log
+# until pkexec has ended (the last lines are read after it ended, too).
+follow() {
+ local seen=0 alive=1 tag done_count total dpi
+ while :; do
+  kill -0 "$pid" 2>/dev/null || alive=0
+  while read -r tag done_count total dpi; do
+   seen=$((seen + 1))
+   progress $((done_count * 100 / total)) "${dpi:-}"
+  done < <(grep '^PROGRESS' "$log" | tail -n +$((seen + 1)))
+  (( alive )) || break
+  sleep .5
+ done
+}
+
+show_progress() {
+ if [[ $tool == kdialog ]]; then
+  local qdbus= q ref
+  for q in qdbus6 qdbus-qt6 qdbus qdbus-qt5; do
+   command -v "$q" >/dev/null && { qdbus=$q; break; }
+  done
+  ref=$(kdialog --title "$TITLE" --progressbar "$(msg waiting)" 100)
+  # shellcheck disable=SC2086  # ref is "service path"
+  bar() { [[ -n $qdbus && -n $ref ]] && $qdbus $ref "$@" >/dev/null 2>&1; }
+  progress() {
+   bar Set '' value "$1"
+   [[ -z $2 ]] || bar setLabelText "$(msg progress "$2")"
+  }
+  follow
+  bar close
+ else
+  progress() {
+   echo "$1"
+   [[ -z $2 ]] || echo "# $(msg progress "$2")"
+  }
+  { echo "# $(msg waiting)"; follow; echo 100; } |
+   zenity --progress --title "$TITLE" --width 520 --auto-close --no-cancel
+ fi
+}
+
+# --- Main -------------------------------------------------------------------
+choice=${1:-}
+[[ -n $tool ]] || run_in_terminal "$choice"
+
+if [[ -z $choice ]]; then
+ choice=$(choose_dpi) || exit 0
+ [[ -n $choice ]] || exit 0
+fi
+
+if [[ $choice == all ]]; then
+ text=$(msg prepare '300, 600, 1200' "$(msg time_all)")
+else
+ text=$(msg prepare "$choice" "$(msg time_one)")
+fi
+confirm "$text" || exit 0
+
+log=$(mktemp)
+trap 'rm -f -- "$log"' EXIT
+pkexec "$CALIBRATE" --yes --progress --lang="$HP200_LANG" "$choice" >"$log" 2>&1 &
+pid=$!
+show_progress
+wait "$pid"
+rc=$?
+
+case $rc in
+ 0)       info "$(grep -v '^PROGRESS' "$log" | tail -n 1)" ;;
+ 126|127) ;;  # password dialog cancelled or not authorised
+ *)       error "$(msg failed)
+
+$(grep -v '^PROGRESS\|^INFO' "$log" | tail -n 8)" ;;
+esac
+exit "$rc"

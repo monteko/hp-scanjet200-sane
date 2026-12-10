@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+ if command -v udevadm >/dev/null 2>&1; then
+  udevadm control --reload-rules || true
+  udevadm trigger --subsystem-match=usb --attr-match=idVendor=03f0 || true
+ fi
+ # Profiles of a manual installation (install.sh before 0.3.0).
+ for old in /usr/local/share/hp200-sane/calibration-*.npz; do
+  [ -e "$old" ] || continue
+  new=/var/lib/hp200-sane/${old##*/}
+  [ -e "$new" ] || cp -p "$old" "$new"
+ done
+ if [ -e /usr/local/share/hp200-sane/sane_bridge.py ]; then
+  echo "hp200-sane: a manual installation exists in /usr/local; remove it with" >&2
+  echo "  sudo bash uninstall.sh   (in the source directory)" >&2
+ fi
+ if ! ls /var/lib/hp200-sane/calibration-*.npz >/dev/null 2>&1; then
+  echo "hp200-sane: calibrate once with a white A4 sheet: menu entry" >&2
+  echo "  \"Calibrate HP Scanjet 200\" or: sudo hp200-calibrate all" >&2
+ fi
+fi
+exit 0

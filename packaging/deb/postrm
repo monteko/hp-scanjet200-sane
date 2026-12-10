@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+case "$1" in
+ remove|purge)
+  rm -rf /usr/share/hp200-sane/__pycache__
+  rmdir /usr/share/hp200-sane 2>/dev/null || true
+  ;;
+esac
+if [ "$1" = purge ]; then
+ # The calibration belongs to the scanner; only purge removes it.
+ rm -f /var/lib/hp200-sane/calibration-*.npz
+ rmdir /var/lib/hp200-sane 2>/dev/null || true
+fi
+if command -v udevadm >/dev/null 2>&1; then
+ udevadm control --reload-rules || true
+fi
+exit 0

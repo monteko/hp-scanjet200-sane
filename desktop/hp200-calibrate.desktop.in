@@ -1,0 +1,44 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Calibrate HP Scanjet 200
+Name[de]=HP Scanjet 200 kalibrieren
+Name[cs]=Kalibrovat HP Scanjet 200
+GenericName=Scanner calibration
+GenericName[de]=Scanner-Kalibrierung
+GenericName[cs]=Kalibrace skeneru
+Comment=Measure the dark and white reference of the scanner (needs a white A4 sheet)
+Comment[de]=Dunkel- und Weißreferenz des Scanners messen (ein weißes A4-Blatt wird benötigt)
+Comment[cs]=Změřit tmavou a bílou referenci skeneru (je potřeba bílý list A4)
+Exec=@BINDIR@/hp200-calibrate-gui
+Icon=scanner
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=scanner;calibration;SANE;HP;Scanjet;
+Keywords[de]=Scanner;Kalibrierung;Kalibrieren;SANE;HP;Scanjet;
+Keywords[cs]=skener;kalibrace;SANE;HP;Scanjet;
+Actions=dpi300;dpi600;dpi1200;all;
+
+[Desktop Action dpi300]
+Name=300 dpi only (also 75-200 dpi)
+Name[de]=Nur 300 dpi (gilt auch für 75-200 dpi)
+Name[cs]=Jen 300 dpi (platí i pro 75-200 dpi)
+Exec=@BINDIR@/hp200-calibrate-gui 300
+
+[Desktop Action dpi600]
+Name=600 dpi only
+Name[de]=Nur 600 dpi
+Name[cs]=Jen 600 dpi
+Exec=@BINDIR@/hp200-calibrate-gui 600
+
+[Desktop Action dpi1200]
+Name=1200 dpi only
+Name[de]=Nur 1200 dpi
+Name[cs]=Jen 1200 dpi
+Exec=@BINDIR@/hp200-calibrate-gui 1200
+
+[Desktop Action all]
+Name=All resolutions
+Name[de]=Alle Auflösungen
+Name[cs]=Všechna rozlišení
+Exec=@BINDIR@/hp200-calibrate-gui all

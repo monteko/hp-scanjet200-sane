@@ -1,0 +1,74 @@
+#!/bin/bash
+# hp200-calibrate: measure the dark and white reference of the HP Scanjet 200
+# for one or more hardware resolutions.
+#
+#   sudo hp200-calibrate [--yes] [300|600|1200|all]...
+#
+# Installed by "make install", which fills in the @...@ placeholders.
+set -euo pipefail
+
+DATADIR='@DATADIR@'
+STATEDIR='@STATEDIR@'
+PYTHON='@PYTHON@'
+
+# --- Language (pkexec clears the environment, the GUI passes --lang) -------
+for arg; do
+ [[ $arg == --lang=* ]] && HP200_LANG=${arg#--lang=}
+done
+. "$DATADIR/lang.sh"
+
+# --- Arguments --------------------------------------------------------------
+ask=1        # wait for Enter before the first pass
+progress=0   # print "PROGRESS done total [dpi]" lines for the GUI
+dpis=()
+
+for arg; do
+ case $arg in
+  --lang=*)      ;;
+  -y|--yes)      ask=0 ;;
+  --progress)    progress=1 ;;
+  300|600|1200)  dpis+=("$arg") ;;
+  all)           dpis+=(300 600 1200) ;;
+  -h|--help)     msg usage; exit 0 ;;
+  *)             msg usage >&2; exit 2 ;;
+ esac
+done
+(( ${#dpis[@]} )) || dpis=(300)
+
+if (( EUID != 0 )); then
+ msg need_root >&2
+ exit 1
+fi
+
+# --- Preparation ------------------------------------------------------------
+if (( ask )); then
+ msg place_sheet
+ msg close_apps "${dpis[*]}"
+ read -r -p "$(msg press_enter)" _
+fi
+
+# --- Calibration ------------------------------------------------------------
+tmpdir=$(mktemp -d)
+trap 'rm -rf -- "$tmpdir"' EXIT
+install -d -m 755 "$STATEDIR"
+
+report() {
+ (( progress )) && echo "PROGRESS $*"
+ return 0
+}
+
+total=${#dpis[@]}
+done_count=0
+for dpi in "${dpis[@]}"; do
+ report "$done_count" "$total" "$dpi"
+ msg calibrating "$dpi"
+ profile="$tmpdir/calibration-$dpi.npz"
+ # No __pycache__ in the installed (package-owned) directory.
+ PYTHONDONTWRITEBYTECODE=1 "$PYTHON" "$DATADIR/scanjet200.py" calibrate --dpi "$dpi" --calibration "$profile"
+ # Replace the old profile only after a successful measurement.
+ install -m 644 "$profile" "$STATEDIR/calibration-$dpi.npz"
+ done_count=$((done_count + 1))
+done
+report "$total" "$total"
+
+msg cal_done "${dpis[*]}"
